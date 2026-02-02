@@ -1,0 +1,5 @@
+# Интерфейс для агентов
+gradio>=4.0.0
+
+# Зависимости агентов (установите отдельно, если ещё не стоят):
+# langgraph, langchain-gigachat, langchain-core, python-dotenv
