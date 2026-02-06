@@ -1,27 +1,28 @@
 """
-Агент для анализа целевой аудитории на основе истории чатов.
+Агент для анализа целевой аудитории на основе описания сегментов.
 """
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import HumanMessage, SystemMessage
 from datetime import datetime
 
-from .utils import setup_logging, parse_json_response
-from .config import SEGMENT_JSON_SCHEMA
+from ..utils.utils import setup_logging, parse_json_response
+from ..config import SEGMENT_JSON_SCHEMA
 from .base_agent import BaseAudienceAgent, AgentState
 
 logger = setup_logging()
 agent = BaseAudienceAgent(logger)
 
 
+
+
 def segment_audience(state: AgentState) -> AgentState:
-    """Создает сегменты целевой аудитории на основе истории сообщений."""
+    """Создает сегменты целевой аудитории на основе переданного описания."""
     
     logger.info("=" * 80)
     logger.info("ЭТАП 2: Сегментация аудитории")
     logger.info("=" * 80)
-    logger.info(f"Требуется создать сегментов: {state['count_segments']}")
     
-    prompt = f"""На основе анализа бизнес-задачи определи сегменты целевой аудитории. Определи {state['count_segments']} сегментов.
+    prompt = f"""На основе анализа бизнес-задачи определи сегменты целевой аудитории.
 
 Анализ: {state['analysis']}
 
@@ -36,11 +37,11 @@ def segment_audience(state: AgentState) -> AgentState:
 Ответь ТОЛЬКО валидным JSON-массивом без дополнительных комментариев.
 """
     
-    # Добавляем информацию о истории чатов
+    # Добавляем информацию о переданных сегментах
     add_prompt = (
-        f"Свой ответ составь ТОЛЬКО на основе этих переданных тебе примеров диалогов клиентов. "
-        f"Проанализируй данный диалог и определи сегмент клиента, который мог написать эти сообщения. "
-        f"Вот сообщения: {state['history_chats']}."
+        f"Свой ответ составь ТОЛЬКО на основе этих переданных тебе сегментов клиентов, "
+        f"описанию клиентов. {state['input_segments']}. "
+        f"Проанализируй данные сегменты и составь по ним описание."
     )
     prompt = prompt + "\n\n" + add_prompt
     
@@ -120,33 +121,25 @@ def create_audience_agent(use_parallel: bool = True):
 
 
 def run_audience_analysis(
-    history_chats: list = None,
+    input_segments: str,
     business_task: str = ' ',
-    count_segments: int = None,
     use_parallel: bool = True
 ) -> dict:
     """
-    Запускает анализ целевой аудитории на основе истории чатов.
+    Запускает анализ целевой аудитории на основе описания сегментов.
     
     Args:
-        history_chats: Список сообщений из истории чатов (одно сообщение на элемент)
+        input_segments: Текстовое описание сегментов или типов клиентов
         business_task: Описание бизнес-задачи (опционально)
-        count_segments: Количество сегментов (если не указано, берется из длины history_chats)
         use_parallel: True для параллельной обработки, False для батча
     
     Returns:
         Словарь с результатами анализа
     """
-    history_chats = history_chats or []
-    
-    # Ограничение: одна история сообщений = один сегмент = один персонаж
-    if count_segments is None:
-        count_segments = len(history_chats)
     
     logger.info("\n" + "=" * 80)
     logger.info("ЗАПУСК АНАЛИЗА ЦЕЛЕВОЙ АУДИТОРИИ")
     logger.info("=" * 80)
-    logger.info(f"Количество сегментов: {count_segments}")
     logger.info(f"Режим обработки: {'Параллельный' if use_parallel else 'Батч'}")
     logger.info(f"Длина бизнес-задачи: {len(business_task)} символов")
     
@@ -157,10 +150,10 @@ def run_audience_analysis(
         
         initial_state: AgentState = {
             "business_task": business_task,
-            "count_segments": count_segments,
             "analysis": "",  # В этом агенте анализ не используется
-            "input_segments": "",
-            "history_chats": history_chats,
+            "input_segments": input_segments,
+            "count_segments": 0,
+            "history_chats": [],
             "segments": [],
             "user_profiles": [],
             "messages": []
@@ -213,7 +206,7 @@ if __name__ == "__main__":
     # Для примера используем параллельную обработку
     result = run_audience_analysis(
         business_task=business_task,
-        history_chats=["Привет, хочу начать медитировать", "Какой курс посоветуете?"],
+        input_segments='Пользователи: Йога-мастер, начинающий пользователь и случайный пользователь, скачавший приложение',
         use_parallel=True
     )
     

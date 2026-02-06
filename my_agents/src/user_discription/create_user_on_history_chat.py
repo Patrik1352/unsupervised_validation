@@ -1,92 +1,27 @@
 """
-Агент для анализа целевой аудитории с нуля (полный пайплайн).
+Агент для анализа целевой аудитории на основе истории чатов.
 """
-from typing import TypedDict, Annotated, List
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import HumanMessage, SystemMessage
 from datetime import datetime
 
-from .utils import setup_logging, parse_json_response
-from .config import SEGMENT_JSON_SCHEMA
+from ..utils.utils import setup_logging, parse_json_response
+from ..config import SEGMENT_JSON_SCHEMA
 from .base_agent import BaseAudienceAgent, AgentState
 
 logger = setup_logging()
 agent = BaseAudienceAgent(logger)
 
 
-def analyze_business_task(state: AgentState) -> AgentState:
-    """Анализирует бизнес-задачу и выделяет ключевые характеристики."""
-    
-    logger.info("=" * 80)
-    logger.info("ЭТАП 1: Анализ бизнес-задачи")
-    logger.info("=" * 80)
-    logger.info(f"Входные данные - Бизнес-задача: {state['business_task'][:100]}...")
-    
-    prompt = f"""Проанализируй следующую бизнес-задачу и выдели ключевые характеристики:
-
-Бизнес-задача: {state['business_task']}
-
-Определи:
-1. Тип продукта/услуги. Его описание и ключевые особенности. Технические преимущества и особенности реализации. Где «живет» продукт? 
-2. Основную проблему, которую решает и почему появляется потребность в продукте?
-3. Экономическая составляющая. Для кого мы создаем ценность и в чем она выражается?
-    Прямая экономия - Сокращение штата, снижение выплат, уменьшение фрода.
-    Увеличение LTV/Чека - Кросс-продажи, подписки, удержание в экосистеме.
-    Снижение барьеров: Упрощение входа в сложную область (инвестиции, медицина, налоги).
-4. Функциональная роль:
-    Оптимизатор/Автоматизатор - убирает рутину
-    Предиктор/Советник - подсказывает будущее
-    Защитник/Фильтр - минимизирует риски
-    Генератор дохода/Управленец - увеличивает капитал
-    Физический интерфейс - присутствие в реальности, робот
-    и другие.
-5. Психологический контракт и степень вовлеченности
-    Какое базовое обещание продукт дает пользователю?
-    «Я сделаю за тебя» - Делегирование. Черный ящик
-    «Я подстрахую» - Безопасность. Совместимость, соавторство
-    «Я сделаю тебя лучше» - Развитие
-    и другие.
-6. Цена ошибки:
-    Насколько пользователь должен доверять системе? Каковы последствия сбоя?
-
-Ответь структурированно и полно.
-"""
-    
-    logger.info("Отправка запроса к GigaChat для анализа...")
-    
-    try:
-        messages = [
-            SystemMessage(content="Ты эксперт по маркетинговому анализу и сегментации аудитории."),
-            HumanMessage(content=prompt)
-        ]
-        
-        response = agent.llm.invoke(messages)
-        logger.info(f"Получен ответ от GigaChat, длина: {len(response.content)} символов")
-        logger.debug(f"Анализ:\n{response.content}")
-        
-        result = {
-            **state,
-            "analysis": response.content,
-            "messages": [{"role": "analysis", "content": response.content}]
-        }
-        
-        logger.info("✓ Этап 1 завершен успешно")
-        return result
-        
-    except Exception as e:
-        logger.error(f"✗ Ошибка на этапе анализа: {str(e)}", exc_info=True)
-        raise
-
-
 def segment_audience(state: AgentState) -> AgentState:
-    """Создает сегменты целевой аудитории по предыдущему анализу."""
+    """Создает сегменты целевой аудитории на основе истории сообщений."""
     
     logger.info("=" * 80)
     logger.info("ЭТАП 2: Сегментация аудитории")
     logger.info("=" * 80)
-    logger.info(f"Требуется создать сегментов: {state['count_segments']}")
+
     
-    prompt = f"""На основе анализа бизнес-задачи определи сегменты целевой аудитории. Определи {state['count_segments']} сегментов.
+    prompt = f"""На основе анализа бизнес-задачи определи сегменты целевой аудитории
 
 Анализ: {state['analysis']}
 
@@ -100,6 +35,14 @@ def segment_audience(state: AgentState) -> AgentState:
 
 Ответь ТОЛЬКО валидным JSON-массивом без дополнительных комментариев.
 """
+    
+    # Добавляем информацию о истории чатов
+    add_prompt = (
+        f"Свой ответ составь ТОЛЬКО на основе этих переданных тебе примеров диалогов клиентов. "
+        f"Проанализируй данный диалог и определи сегмент клиента, который мог написать эти сообщения. "
+        f"Вот сообщения: {state['history_chats']}."
+    )
+    prompt = prompt + "\n\n" + add_prompt
     
     logger.info("Отправка запроса к GigaChat для сегментации...")
     
@@ -158,7 +101,6 @@ def create_audience_agent(use_parallel: bool = True):
     workflow = StateGraph(AgentState)
     
     # Добавляем узлы
-    workflow.add_node("analyze", analyze_business_task)
     workflow.add_node("segment", segment_audience)
     
     # Выбираем способ обработки сегментов
@@ -168,8 +110,7 @@ def create_audience_agent(use_parallel: bool = True):
         workflow.add_node("create_profiles", agent.process_segments_batch)
     
     # Определяем маршруты
-    workflow.set_entry_point("analyze")
-    workflow.add_edge("analyze", "segment")
+    workflow.set_entry_point("segment")
     workflow.add_edge("segment", "create_profiles")
     workflow.add_edge("create_profiles", END)
     
@@ -178,23 +119,31 @@ def create_audience_agent(use_parallel: bool = True):
     return workflow.compile()
 
 
-def run_audience_analysis(business_task: str, count_segments: int = 3, use_parallel: bool = True) -> dict:
+def run_audience_analysis(
+    history_chats: list = [],
+    business_task: str = ' ',
+    use_parallel: bool = True
+) -> dict:
     """
-    Запускает анализ целевой аудитории.
+    Запускает анализ целевой аудитории на основе истории чатов.
     
     Args:
-        business_task: Описание бизнес-задачи
-        count_segments: Сколько сегментов выделить
+        history_chats: Список сообщений из истории чатов (одно сообщение на элемент)
+        business_task: Описание бизнес-задачи (опционально)
         use_parallel: True для параллельной обработки, False для батча
     
     Returns:
         Словарь с результатами анализа
     """
+    history_chats = history_chats or []
+    
+    # Ограничение: одна история сообщений = один сегмент = один персонаж
+
+    count_segments = len(history_chats)
     
     logger.info("\n" + "=" * 80)
     logger.info("ЗАПУСК АНАЛИЗА ЦЕЛЕВОЙ АУДИТОРИИ")
     logger.info("=" * 80)
-    logger.info(f"Количество сегментов: {count_segments}")
     logger.info(f"Режим обработки: {'Параллельный' if use_parallel else 'Батч'}")
     logger.info(f"Длина бизнес-задачи: {len(business_task)} символов")
     
@@ -206,9 +155,9 @@ def run_audience_analysis(business_task: str, count_segments: int = 3, use_paral
         initial_state: AgentState = {
             "business_task": business_task,
             "count_segments": count_segments,
-            "analysis": "",
+            "analysis": "",  # В этом агенте анализ не используется
             "input_segments": "",
-            "history_chats": [],
+            "history_chats": history_chats,
             "segments": [],
             "user_profiles": [],
             "messages": []
@@ -259,12 +208,16 @@ if __name__ == "__main__":
     print("2. Батч обработка (медленнее, один API вызов)")
     
     # Для примера используем параллельную обработку
-    result = run_audience_analysis(business_task, count_segments=3, use_parallel=True)
+    result = run_audience_analysis(
+        business_task=business_task,
+        history_chats=["Привет, хочу начать медитировать", "Какой курс посоветуете?"],
+        use_parallel=True
+    )
     
     print("\n" + "=" * 80)
     print("АНАЛИЗ БИЗНЕС-ЗАДАЧИ")
     print("=" * 80)
-    print(result['analysis'])
+    print(result.get('analysis', 'N/A'))
     
     print("\n" + "=" * 80)
     print("СЕГМЕНТЫ АУДИТОРИИ")

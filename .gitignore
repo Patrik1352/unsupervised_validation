@@ -7,3 +7,7 @@ dist/
 *.pem
 __pycache__/
 .ipynb_checkpoints/
+generated_images/
+.gradio/
+logs/
+save_res/

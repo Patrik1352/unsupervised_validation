@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from langchain_gigachat import GigaChat
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from .config import (
+from ..config import (
     GIGACHAT_TOKEN,
     GIGACHAT_MODEL,
     GIGACHAT_VERIFY_SSL,
@@ -21,7 +21,7 @@ from .config import (
     SEGMENT_JSON_SCHEMA,
     USER_PROFILE_JSON_SCHEMA,
 )
-from .utils import parse_json_response
+from ..utils.utils import parse_json_response
 
 
 # Определяем состояние графа
