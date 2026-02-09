@@ -457,35 +457,3 @@ class UserSimulator:
         self.is_dialog_ended = False
         self.dialog_manager = DialogManager(self.dialog_manager.max_length)
         logger.info("Симулятор сброшен")
-
-
-# Для обратной совместимости
-class User(UserSimulator):
-    """Алиас для обратной совместимости"""
-    
-    def __init__(self, discription_user: str, business_task: str, hyperparams: Optional[Dict[str, Any]] = None):
-        # Исправляем опечатку в имени параметра
-        super().__init__(
-            description_user=discription_user,
-            business_task=business_task,
-            hyperparams=hyperparams
-        )
-    
-    def play(self, input_: str = 'Добрый день! С чем я могу вам помочь?') -> Optional[str]:
-        """Алиас для generate_response для обратной совместимости"""
-        return self.generate_response(input_)
-    
-    def add_problem(self) -> None:
-        """Устаревший метод - теперь вызывается автоматически"""
-        if not self.problem:
-            self._generate_problem()
-            self._initialize_dialog()
-    
-    def add_hyperparams(self) -> None:
-        """Устаревший метод - теперь вызывается автоматически"""
-        if not self.hyperparams_obj:
-            self._auto_detect_hyperparams()
-    
-    def classify_end(self) -> bool:
-        """Устаревший метод - теперь используется _check_dialog_end"""
-        return self._check_dialog_end()

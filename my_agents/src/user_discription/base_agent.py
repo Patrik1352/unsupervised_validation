@@ -10,7 +10,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from langchain_gigachat import GigaChat
 from langchain_core.messages import HumanMessage, SystemMessage
-
+import os
+print(os.getcwd())
 from ..config import (
     GIGACHAT_TOKEN,
     GIGACHAT_MODEL,

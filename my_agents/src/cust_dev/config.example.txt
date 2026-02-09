@@ -1,0 +1,28 @@
+# Пример конфигурационного файла для customer development agent
+# Скопируйте этот файл в config.py и замените значения
+
+# GigaChat API настройки
+GIGACHAT_TOKEN = "your_token_here"
+GIGACHAT_SCOPE = "GIGACHAT_API_CORP"
+GIGACHAT_MODEL = "GigaChat-2-Max"
+VERIFY_SSL_CERTS = False
+
+# Настройки интервью
+MAX_ITERATIONS = 50
+DEFAULT_EXPERT_1 = "Боб Вудворд"
+DEFAULT_EXPERT_2 = "Андерсон Купер"
+DEFAULT_USER_PERSONA = "Владимир Познер"
+
+# История пользователя по умолчанию
+DEFAULT_USER_HISTORY = """
+Я работаю журналистом уже 30 лет. 
+Сталкиваюсь с проблемой организации больших массивов информации и фактчекинга.
+Пробовал различные инструменты, но ничего полностью не решает мою задачу.
+"""
+
+# Начальное сообщение менеджера
+START_MESSAGE = "Здравствуйте! Спасибо, что согласились поговорить с нами. Расскажите, пожалуйста, как вы сейчас решаете задачу организации информации?"
+
+# Настройки логирования
+LOG_OUTPUT_DIR = "logs"
+LOG_FILE_PREFIX = "interview"
